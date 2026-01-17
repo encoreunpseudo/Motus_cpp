@@ -1,5 +1,6 @@
 import QtQuick 2.15
 import QtQuick.Layouts 1.15
+import QtQuick.Controls 2.15
 
 Item {
     id: gameScreen
@@ -15,6 +16,31 @@ Item {
     property color colorMisplaced: "#f0a044"         // Orange pour lettre mal placée
     property color colorWrong: "#7f8c8d"             // Gris pour lettre incorrecte
     property color colorKeyboardBg: "#a7c5f4"        // Fond du clavier (bleu clair)
+
+    // Fonction utilitaire pour obtenir le statut d'une touche de manière sécurisée
+    function getKeyStatus(letter) {
+        if (game && typeof game.getKeyStatus === "function") {
+            // Si une fonction existe côté backend, utiliser celle-ci
+            return game.getKeyStatus(letter) || "unused";
+        } else if (game && game.keyboardState) {
+            // Sinon, parcourir manuellement le tableau keyboardState
+            for (var i = 0; i < game.keyboardState.length; i++) {
+                var row = game.keyboardState[i];
+                for (var j = 0; j < row.length; j++) {
+                    if (row[j] && row[j].key === letter) {
+                        return row[j].status || "unused";
+                    }
+                }
+            }
+        }
+        return "unused";
+    }
+
+    // Fonction pour mettre à jour toutes les touches du clavier
+    function updateKeyboardColors() {
+        // Désactivé - les touches ne changent plus de couleur
+    }
+
     Connections {
         target: game
         function onGridChanged() {
@@ -31,34 +57,15 @@ Item {
                     });
 
                     cell.cellColor = Qt.binding(function() {
-                        if (this.row === game.currentAttempt && this.col < game.currentGuess.length) {
-                            return colorAccent;
-                        }
                         var info = game.getCellInfo(this.row, this.col);
-                        switch(info.status) {
-                            case "correct": return colorCorrect;
-                            case "misplaced": return colorMisplaced;
-                            case "wrong": return colorWrong;
-                            default: return colorBackground;
-                        }
+                        if (info.status === "correct") return colorCorrect;
+                        if (info.status === "misplaced") return colorMisplaced;
+                        if (info.status === "wrong") return colorWrong;
+                        return colorBackground;  // Fond par défaut
                     });
                 }
             }
         }
-    }
-    // Fonction utilitaire pour obtenir le statut d'une touche de manière sécurisée
-    function getKeyStatus(letter) {
-        if (game && game.keyboardState && game.keyboardState.length > 0) {
-            var keyboardData = game.keyboardState[0];
-            if (keyboardData) {
-                for (var i = 0; i < keyboardData.length; i++) {
-                    if (keyboardData[i] && keyboardData[i]["key"] === letter) {
-                        return keyboardData[i]["status"] || "unused";
-                    }
-                }
-            }
-        }
-        return "unused";
     }
 
     Rectangle {
@@ -145,10 +152,11 @@ Item {
                         }
 
                         Text {
-                            text: "saintgenisloco"
+                            text: "User1272629202"
                             color: "white"
-                            font.pixelSize: 16
+                            font.pixelSize: 14
                             Layout.fillWidth: true
+                            leftPadding: 8  // Ajoute un petit espace après l'icône
                         }
                     }
                 }
@@ -158,7 +166,7 @@ Item {
         // Barre d'outils
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 50
+            Layout.preferredHeight: 60
             color: colorBackground
 
             RowLayout {
@@ -194,12 +202,14 @@ Item {
 
                 // Bouton sélection longueur mot
                 Rectangle {
+                    id: wordLengthButton
                     Layout.preferredWidth: 120
                     Layout.preferredHeight: 50
                     color: colorBackground
                     border.color: "white"
                     border.width: 2
                     radius: 5
+                    layer.enabled: true
 
                     RowLayout {
                         anchors.fill: parent
@@ -228,29 +238,28 @@ Item {
                     }
 
                     MouseArea {
-                        id: wordLengthMouse
                         anchors.fill: parent
-                        onClicked: {
-                            wordLengthMenu.visible = !wordLengthMenu.visible
-                        }
+                        onClicked: wordLengthMenu.open()
                     }
 
-                    // Menu pour changer la longueur du mot
-                    Rectangle {
+                    // Menu déroulant modifié
+                    Popup {
                         id: wordLengthMenu
-                        width: parent.width
+                        y: wordLengthButton.height + 2
+                        width: wordLengthButton.width
                         height: 180
-                        color: "white"
-                        visible: false
-                        anchors.top: parent.bottom
-                        z: 10
+                        padding: 0
+
+                        background: Rectangle {
+                            color: "white"
+                            border.color: "#ddd"
+                            radius: 4
+                        }
 
                         Column {
-                            anchors.fill: parent
-
+                            width: parent.width
                             Repeater {
                                 model: [3, 4, 5, 6, 7, 8]
-
                                 Rectangle {
                                     width: parent.width
                                     height: 30
@@ -268,9 +277,7 @@ Item {
                                         onClicked: {
                                             game.wordLength = modelData;
                                             game.startNewGame();
-                                            timer.reset();
-                                            timer.start();
-                                            wordLengthMenu.visible = false;
+                                            wordLengthMenu.close();
                                         }
                                     }
                                 }
@@ -282,78 +289,6 @@ Item {
                 // Espace entre les boutons
                 Item {
                     Layout.fillWidth: true
-                }
-
-                // Bouton trophée
-                Rectangle {
-                    Layout.preferredWidth: 50
-                    Layout.preferredHeight: 50
-                    color: colorBackground
-                    border.color: "white"
-                    border.width: 2
-                    radius: 5
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "🏆"
-                        color: "white"
-                        font.pixelSize: 24
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: {
-                            // Ouvrir statistiques ou trophées
-                        }
-                    }
-                }
-
-                // Bouton stats
-                Rectangle {
-                    Layout.preferredWidth: 50
-                    Layout.preferredHeight: 50
-                    color: colorBackground
-                    border.color: "white"
-                    border.width: 2
-                    radius: 5
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "📊"
-                        color: "white"
-                        font.pixelSize: 24
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: {
-                            // Ouvrir statistiques
-                        }
-                    }
-                }
-
-                // Bouton son
-                Rectangle {
-                    Layout.preferredWidth: 50
-                    Layout.preferredHeight: 50
-                    color: colorBackground
-                    border.color: "white"
-                    border.width: 2
-                    radius: 5
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "🔊"
-                        color: "white"
-                        font.pixelSize: 24
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: {
-                            // Gestion du son
-                        }
-                    }
                 }
 
                 // Bouton aide
@@ -394,7 +329,7 @@ Item {
 
                 // Numéro de partie
                 Text {
-                    text: "Partie n°1"
+                    text: "Partie"
                     color: "white"
                     font.pixelSize: 18
                 }
@@ -430,7 +365,7 @@ Item {
                 Text {
                     text: "⏱ " + timer.displayTime
                     color: "white"
-                    font.pixelSize: 18
+                    font.pixelSize: 16
                 }
             }
         }
@@ -515,21 +450,44 @@ Item {
 
         // Bouton d'indice
         Rectangle {
+            id: hintBanner
             Layout.fillWidth: true
             Layout.preferredHeight: 50
             color: "#65c1e6"  // Bleu clair
+            opacity: mouseArea.containsMouse ? 0.8 : 1.0
 
             Text {
                 anchors.centerIn: parent
-                text: "Bloqué ? Affichez une lettre supplémentaire"
+                text: "Bloqué ? Affichez une lettre"
                 font.pixelSize: 18
                 color: "black"
             }
 
             MouseArea {
+                id: hintMouseArea  // Nouvel ID unique
                 anchors.fill: parent
+                hoverEnabled: true
                 onClicked: {
-                    // Logique pour afficher une lettre supplémentaire
+                    const revealed = game.revealRandomLetter();
+                    if (revealed === "") {
+                        hintAnimation.start();
+                    }
+                }
+            }
+
+            SequentialAnimation {
+                id: hintAnimation
+                PropertyAnimation {
+                    target: hintBanner
+                    property: "color"
+                    to: "#ff5555"
+                    duration: 200
+                }
+                PropertyAnimation {
+                    target: hintBanner
+                    property: "color"
+                    to: "#65c1e6"
+                    duration: 200
                 }
             }
         }
@@ -552,6 +510,7 @@ Item {
                     spacing: 5
 
                     Repeater {
+                        id: row1Repeater
                         model: ["A", "Z", "E", "R", "T", "Y", "U", "I", "O", "P"]
 
                         Rectangle {
@@ -561,47 +520,21 @@ Item {
                             radius: 5
 
                             property string letter: modelData
-                            property string keyStatus: {
-                                // Déterminer le statut de la touche de façon sécurisée
-                                if (game && game.keyboardState && game.keyboardState.length > 0) {
-                                    var keyboardData = game.keyboardState[0];
-                                    if (keyboardData) {
-                                        for (var i = 0; i < keyboardData.length; i++) {
-                                            if (keyboardData[i] && keyboardData[i]["key"] === letter) {
-                                                return keyboardData[i]["status"] || "unused";
-                                            }
-                                        }
-                                    }
-                                }
-                                return "unused";
-                            }
+                            // Utiliser la fonction getKeyStatus pour obtenir l'état
+                            property string keyStatus: getKeyStatus(letter)
 
                             // Couleurs dynamiques selon l'état de la touche
                             color: {
-                                // Récupérer le statut de la cellule depuis cellInfo
-                                var status = cellInfo["status"];
-
-                                // Cellules validées de n'importe quelle ligne
-                                if (status === "correct") return colorCorrect;      // Vert
-                                if (status === "misplaced") return colorMisplaced;  // Orange
-                                if (status === "wrong") return colorWrong;          // Gris
-
-                                // Cellules en cours de saisie (ligne active seulement)
-                                if (row === game.currentAttempt && col < game.currentGuess.length)
-                                    return colorAccent;  // Bleu
-                                if (row === game.currentAttempt && col === game.currentGuess.length)
-                                    return colorAccent + "80";  // Bleu semi-transparent
-
-                                // Cellules vides
-                                return colorBackground;  // Fond par défaut
+                                return colorKeyboardBg;  // Fond par défaut
                             }
+                            border.color: "#ffffff"
 
                             Text {
                                 anchors.centerIn: parent
                                 text: letter
                                 font.pixelSize: 24
                                 font.bold: true
-                                color: keyButton.keyStatus !== "unused" ? "white" : "black"
+                                color: parent.keyStatus !== "unused" ? "white" : "black"
                             }
 
                             MouseArea {
@@ -611,14 +544,6 @@ Item {
                                 onClicked: {
                                     if (game && game.gameActive) {
                                         game.keyPressed(letter);
-
-                                        // Forcer une actualisation des cellules de la ligne active
-                                        for (var i = 0; i < cellRepeater.count; i++) {
-                                            var cell = cellRepeater.itemAt(i);
-                                            if (cell && cell.row === game.currentAttempt) {
-                                                cell.displayText = cell.getDisplayText();
-                                            }
-                                        }
                                     }
                                 }
                             }
@@ -641,6 +566,7 @@ Item {
                     spacing: 5
 
                     Repeater {
+                        id: row2Repeater
                         model: ["Q", "S", "D", "F", "G", "H", "J", "K", "L", "M"]
 
                         Rectangle {
@@ -650,34 +576,20 @@ Item {
                             radius: 5
 
                             property string letter: modelData
-                            property string keyStatus: {
-                                // Déterminer le statut de la touche de façon sécurisée
-                                if (game && game.keyboardState && game.keyboardState.length > 0) {
-                                    var keyboardData = game.keyboardState[0];
-                                    if (keyboardData) {
-                                        for (var i = 0; i < keyboardData.length; i++) {
-                                            if (keyboardData[i] && keyboardData[i]["key"] === letter) {
-                                                return keyboardData[i]["status"] || "unused";
-                                            }
-                                        }
-                                    }
-                                }
-                                return "unused";
-                            }
+                            // Utiliser la fonction getKeyStatus pour obtenir l'état
+                            property string keyStatus: getKeyStatus(letter)
 
                             color: {
-                                if (keyStatus === "correct") return colorCorrect;
-                                if (keyStatus === "misplaced") return colorMisplaced;
-                                if (keyStatus === "wrong") return colorWrong;
-                                return "white";
+                                return colorKeyboardBg;  // Fond par défaut
                             }
+                            border.color: "#ffffff"
 
                             Text {
                                 anchors.centerIn: parent
                                 text: letter
                                 font.pixelSize: 24
                                 font.bold: true
-                                color: keyButton2.keyStatus !== "unused" ? "white" : "black"
+                                color: parent.keyStatus !== "unused" ? "white" : "black"
                             }
 
                             MouseArea {
@@ -687,14 +599,6 @@ Item {
                                 onClicked: {
                                     if (game && game.gameActive) {
                                         game.keyPressed(letter);
-
-                                        // Forcer une actualisation des cellules de la ligne active
-                                        for (var i = 0; i < cellRepeater.count; i++) {
-                                            var cell = cellRepeater.itemAt(i);
-                                            if (cell && cell.row === game.currentAttempt) {
-                                                cell.displayText = cell.getDisplayText();
-                                            }
-                                        }
                                     }
                                 }
                             }
@@ -737,14 +641,6 @@ Item {
                             onClicked: {
                                 if (game && game.gameActive) {
                                     game.backspacePressed();
-
-                                    // Forcer une actualisation des cellules de la ligne active
-                                    for (var i = 0; i < cellRepeater.count; i++) {
-                                        var cell = cellRepeater.itemAt(i);
-                                        if (cell && cell.row === game.currentAttempt) {
-                                            cell.displayText = cell.getDisplayText();
-                                        }
-                                    }
                                 }
                             }
                         }
@@ -759,6 +655,7 @@ Item {
 
                     // Autres touches
                     Repeater {
+                        id: row3Repeater
                         model: ["W", "X", "C", "V", "B", "N"]
 
                         Rectangle {
@@ -768,34 +665,20 @@ Item {
                             radius: 5
 
                             property string letter: modelData
-                            property string keyStatus: {
-                                // Déterminer le statut de la touche de façon sécurisée
-                                if (game && game.keyboardState && game.keyboardState.length > 0) {
-                                    var keyboardData = game.keyboardState[0];
-                                    if (keyboardData) {
-                                        for (var i = 0; i < keyboardData.length; i++) {
-                                            if (keyboardData[i] && keyboardData[i]["key"] === letter) {
-                                                return keyboardData[i]["status"] || "unused";
-                                            }
-                                        }
-                                    }
-                                }
-                                return "unused";
-                            }
+                            // Utiliser la fonction getKeyStatus pour obtenir l'état
+                            property string keyStatus: getKeyStatus(letter)
 
                             color: {
-                                if (keyStatus === "correct") return colorCorrect;
-                                if (keyStatus === "misplaced") return colorMisplaced;
-                                if (keyStatus === "wrong") return colorWrong;
-                                return "white";
+                                return colorKeyboardBg;  // Fond par défaut
                             }
+                            border.color: "#ffffff"
 
                             Text {
                                 anchors.centerIn: parent
                                 text: letter
                                 font.pixelSize: 24
                                 font.bold: true
-                                color: keyButton3.keyStatus !== "unused" ? "white" : "black"
+                                color: parent.keyStatus !== "unused" ? "white" : "black"
                             }
 
                             MouseArea {
@@ -805,14 +688,6 @@ Item {
                                 onClicked: {
                                     if (game && game.gameActive) {
                                         game.keyPressed(letter);
-
-                                        // Forcer une actualisation des cellules de la ligne active
-                                        for (var i = 0; i < cellRepeater.count; i++) {
-                                            var cell = cellRepeater.itemAt(i);
-                                            if (cell && cell.row === game.currentAttempt) {
-                                                cell.displayText = cell.getDisplayText();
-                                            }
-                                        }
                                     }
                                 }
                             }
@@ -1005,14 +880,31 @@ Item {
                         visible: false
                         z: 100
 
-                        Text {
-                            anchors.centerIn: parent
-                            text: "Ce mot n'existe pas dans le dictionnaire."
-                            font.pixelSize: 16
-                            width: parent.width - 40
-                            wrapMode: Text.WordWrap
-                            horizontalAlignment: Text.AlignHCenter
-                        }
+                        // Conteneur pour le texte (ajouté)
+                            Column {
+                                anchors.top: parent.top
+                                anchors.topMargin: 25  // Ajustez cette valeur pour positionner verticalement
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: parent.width - 40
+                                spacing: 5
+
+                                Text {
+                                    width: parent.width
+                                    text: "Ce mot n'existe pas"
+                                    font.pixelSize: 16
+                                    horizontalAlignment: Text.AlignHCenter
+                                    wrapMode: Text.Wrap
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    text: "dans le dictionnaire"
+                                    font.pixelSize: 16
+                                    horizontalAlignment: Text.AlignHCenter
+                                    wrapMode: Text.Wrap
+                                }
+                            }
+
 
                         Rectangle {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -1141,36 +1033,12 @@ Item {
                                 spacing: 10
 
                                 Text {
-                                    text: "Score :"
-                                    font.pixelSize: 16
-                                }
-
-                                Text {
-                                    text: game.score + " points"
-                                    font.pixelSize: 16
-                                    font.bold: true
-                                    color: colorAccent
-                                }
-
-                                Text {
                                     text: "Temps :"
                                     font.pixelSize: 16
                                 }
 
                                 Text {
                                     text: timer.displayTime
-                                    font.pixelSize: 16
-                                    font.bold: true
-                                    color: colorAccent
-                                }
-
-                                Text {
-                                    text: "Essais :"
-                                    font.pixelSize: 16
-                                }
-
-                                Text {
-                                    text: game.currentAttempt + "/6"
                                     font.pixelSize: 16
                                     font.bold: true
                                     color: colorAccent
@@ -1255,23 +1123,28 @@ Item {
 
                     // Capture des touches du clavier physique
                     focus: true
+
                     Keys.onPressed: function(event) {
-                        if (!game.gameActive) {
-                            return;
-                        }
+                        if (!game.gameActive) return;
 
                         // A-Z et a-z
                         if ((event.key >= Qt.Key_A && event.key <= Qt.Key_Z) ||
                             (event.key >= Qt.Key_A + 32 && event.key <= Qt.Key_Z + 32)) {
-                            var letter = String.fromCharCode(event.key).toUpperCase();
-                            game.keyPressed(letter);
+                            var pressedLetter = String.fromCharCode(event.key).toUpperCase();
+                            game.keyPressed(pressedLetter);
                             event.accepted = true;
 
-                            // Forcer actualisation de toutes les cellules actives
-                            for (var i = 0; i < cellRepeater.count; i++) {
-                                var cell = cellRepeater.itemAt(i);
-                                if (cell && cell.row === game.currentAttempt) {
-                                    cell.displayText = cell.getDisplayText();
+                            // Actualisation des cellules avec des noms de variables uniques
+                            for (var cellIdx = 0; cellIdx < cellRepeater.count; cellIdx++) {
+                                var currentCell = cellRepeater.itemAt(cellIdx);
+                                if (currentCell && currentCell.row === game.currentAttempt) {
+                                    currentCell.displayText = Qt.binding(function() {
+                                        if (this.col < game.currentGuess.length) {
+                                            return game.currentGuess.charAt(this.col).toUpperCase();
+                                        }
+                                        var cellInfo = game.getCellInfo(this.row, this.col);
+                                        return cellInfo.letter || "";
+                                    });
                                 }
                             }
                         }
@@ -1280,11 +1153,15 @@ Item {
                             game.backspacePressed();
                             event.accepted = true;
 
-                            // Forcer actualisation
-                            for (var i = 0; i < cellRepeater.count; i++) {
-                                var cell = cellRepeater.itemAt(i);
-                                if (cell && cell.row === game.currentAttempt) {
-                                    cell.displayText = cell.getDisplayText();
+                            for (var bsCellIdx = 0; bsCellIdx < cellRepeater.count; bsCellIdx++) {
+                                var bsCell = cellRepeater.itemAt(bsCellIdx);
+                                if (bsCell && bsCell.row === game.currentAttempt) {
+                                    bsCell.displayText = Qt.binding(function() {
+                                        if (this.col < game.currentGuess.length) {
+                                            return game.currentGuess.charAt(this.col).toUpperCase();
+                                        }
+                                        return "";
+                                    });
                                 }
                             }
                         }
@@ -1306,32 +1183,42 @@ Item {
                         }
 
                         function onGameStarted() {
-                            // Réinitialiser l'affichage de la grille en toute sécurité
+                            // Réinitialiser la grille
                             if (cellRepeater && cellRepeater.count > 0) {
                                 for (var i = 0; i < cellRepeater.count; i++) {
                                     var cell = cellRepeater.itemAt(i);
                                     if (cell) {
-                                        cell.displayText = cell.getDisplayText();
+                                        cell.displayText = "";
+                                        cell.cellColor = colorBackground; // Réinitialiser la couleur
                                     }
                                 }
                             }
+                            updateKeyboardColors(); // Mettre à jour le clavier
                         }
 
                         function onCurrentGuessChanged() {
-                            // Force un refresh explicite de la grille en toute sécurité
                             if (cellRepeater && cellRepeater.count > 0) {
-                                for (var i = 0; i < cellRepeater.count; i++) {
-                                    var cell = cellRepeater.itemAt(i);
-                                    if (cell && cell.row === game.currentAttempt) {
-                                        cell.displayText = cell.getDisplayText();
+                                for (var gcIdx = 0; gcIdx < cellRepeater.count; gcIdx++) {
+                                    var gcCell = cellRepeater.itemAt(gcIdx);
+                                    if (gcCell && gcCell.row === game.currentAttempt) {
+                                        gcCell.displayText = Qt.binding(function() {
+                                            if (this.col < game.currentGuess.length) {
+                                                return game.currentGuess.charAt(this.col).toUpperCase();
+                                            }
+                                            var gcInfo = game.getCellInfo(this.row, this.col);
+                                            return gcInfo.letter || "";
+                                        });
                                     }
                                 }
                             }
                         }
 
-                        function onKeyboardStateChanged() {
-                            // Force un rafraîchissement du clavier
-                            gameScreen.forceActiveFocus();
+                        function updateKeyboardColors() {
+                            // Désactivé - les touches ne changent plus de couleur
+                        }
+
+                        function onAttemptSubmitted() {
+                                updateKeyboardColors();
                         }
                     }
 
@@ -1351,3 +1238,4 @@ Item {
                     }
 
                 }
+
